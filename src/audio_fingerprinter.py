@@ -121,6 +121,9 @@ FPCALC_END_OF_FILE_TOLERANCE_S = 0.1
 # A full-file fingerprint short of the audio by more than max(this, FRACTION of the audio) is partial
 PARTIAL_FINGERPRINT_MIN_SHORTFALL_S = 30.0
 PARTIAL_FINGERPRINT_SHORTFALL_FRACTION = 0.02
+# After a non-zero fpcalc exit, run the WAV fallback if the fingerprint ends more than this early;
+# a complete fingerprint still ends ~2.7 s early because Chromaprint withholds ~21.5 filter-window points
+FPCALC_WAV_FALLBACK_SHORTFALL_S = 6.0
 # Fewest points kept for a span too short to hold more, the same floor discovery windows use
 FINGERPRINT_MIN_SPAN_POINTS = 4
 # A point that differs from its predecessor by fewer bits counts as that share of a point of evidence
@@ -1382,8 +1385,8 @@ class AudioFingerprinter:
                 audio_s = data.get('duration') if data is not None else None
                 known = (isinstance(audio_s, (int, float)) and not isinstance(audio_s, bool)
                          and math.isfinite(audio_s) and audio_s > 0)
-                if raw_ints is None or not known or _is_partial_fingerprint(
-                        len(raw_ints) / FINGERPRINT_NOMINAL_FPS, audio_s):
+                if (raw_ints is None or not known
+                        or audio_s - len(raw_ints) / FINGERPRINT_NOMINAL_FPS > FPCALC_WAV_FALLBACK_SHORTFALL_S):
                     longer = self._decode_wav_fingerprint(audio_path, deadline)
                     before = len(raw_ints) if raw_ints is not None else 0
                     if longer is not None and len(longer) > before:

@@ -8,6 +8,12 @@ Alongside the standard sections, a "Breaking" section marks changes
 that require operator action; these are surfaced at the top of stable
 release notes.
 
+## [Unreleased]
+
+### Fixed
+
+- Audio fingerprinting now runs the WAV decode fallback when `fpcalc` exits non-zero more than 6 seconds before the end of an audio file, instead of skipping gaps up to 30 seconds or 2% of the episode duration. Previously, ads near the end of a long episode could go unmatched when a damaged frame stopped `fpcalc` within the final 2%.
+
 ## [2.107.5] - 2026-12-30
 
 ### Added

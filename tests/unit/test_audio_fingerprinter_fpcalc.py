@@ -166,6 +166,45 @@ class TestFullFingerprintWavFallback:
         assert not ffmpeg
         assert [r.levelname for r in caplog.records if 'exit 3' in r.getMessage()] == ['WARNING']
 
+    def test_near_end_exit3_on_long_episode_runs_fallback(self, fp):
+        partial_n = int(5940.0 * FINGERPRINT_NOMINAL_FPS)
+        full_n = int(6000.0 * FINGERPRINT_NOMINAL_FPS) - 22
+        runs = [
+            _result(3, _fp_stdout(partial_n, '6000.0'), b'decode glitch'),
+            _result(0),
+            _result(0, _fp_stdout(full_n, '6000.0')),
+        ]
+        with patch('audio_fingerprinter.tracked_run', side_effect=runs) as run:
+            raw, dur = fp._run_full_fingerprint('/tmp/x.mp3')
+        assert len(raw) == full_n
+        assert dur == full_n / FINGERPRINT_NOMINAL_FPS
+        ffmpeg, _ = _wav_calls(run)
+        assert len(ffmpeg) == 1
+
+    def test_near_end_exit3_within_30s_runs_fallback(self, fp):
+        partial_n = int(80.0 * FINGERPRINT_NOMINAL_FPS)
+        full_n = int(100.0 * FINGERPRINT_NOMINAL_FPS) - 22
+        runs = [
+            _result(3, _fp_stdout(partial_n, '100.0'), b'decode glitch'),
+            _result(0),
+            _result(0, _fp_stdout(full_n, '100.0')),
+        ]
+        with patch('audio_fingerprinter.tracked_run', side_effect=runs) as run:
+            raw, _ = fp._run_full_fingerprint('/tmp/x.mp3')
+        assert len(raw) == full_n
+        ffmpeg, _ = _wav_calls(run)
+        assert len(ffmpeg) == 1
+
+    def test_complete_exit3_with_withheld_window_on_long_episode_skips_fallback(self, fp, caplog):
+        n = int(6000.0 * FINGERPRINT_NOMINAL_FPS) - 22
+        with patch('audio_fingerprinter.tracked_run',
+                   return_value=_result(3, _fp_stdout(n, '6000.0'), b'glitch')) as run, \
+                caplog.at_level('DEBUG', logger='podcast.fingerprint'):
+            assert len(fp._run_full_fingerprint('/tmp/x.mp3')[0]) == n
+        ffmpeg, _ = _wav_calls(run)
+        assert not ffmpeg
+        assert [r.levelname for r in caplog.records if 'exit 3' in r.getMessage()] == ['WARNING']
+
     def test_missing_duration_runs_fallback(self, fp):
         runs = [_result(3, _fp_stdout(4, None)), _result(0), _result(0, _fp_stdout(9))]
         with patch('audio_fingerprinter.tracked_run', side_effect=runs):
